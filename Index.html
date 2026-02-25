@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Infográfico: Escala de Plantões Médicos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border-radius: 1rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); }
+        .upload-btn { transition: all 0.3s ease; }
+        .upload-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(37, 99, 235, 0.3); }
+    </style>
+</head>
+<body class="p-4 md:p-8 text-gray-800">
+
+    <div class="max-w-7xl mx-auto space-y-6">
+        <!-- Cabeçalho e Upload -->
+        <header class="glass-card p-6 md:p-8 flex flex-col md:flex-row justify-between items-center gap-6 border-t-4 border-blue-600">
+            <div class="flex items-center gap-4">
+                <div class="p-4 bg-blue-100 rounded-full text-blue-600">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-bold text-gray-900">Análise de Escala Médica (SPA)</h1>
+                    <p class="text-gray-500 text-sm mt-1">Métricas de Plantões (DIA/NOITE) - Excluindo Supervisão e Reténs</p>
+                </div>
+            </div>
+            
+            <div class="flex flex-col items-center">
+                <label for="csvFileInput" class="upload-btn cursor-pointer bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    Carregar seu arquivo CSV
+                </label>
+                <input type="file" id="csvFileInput" accept=".csv" class="hidden">
+                <p id="fileNameDisplay" class="text-xs text-gray-500 mt-2">Atualmente exibindo: Dados de Amostra</p>
+            </div>
+        </header>
+
+        <!-- Cards de Resumo -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="glass-card p-6 border-l-4 border-indigo-500">
+                <h3 class="text-gray-500 text-sm font-semibold uppercase tracking-wider">Total de Plantões Analisados</h3>
+                <p class="text-3xl font-bold text-gray-900 mt-2" id="kpiTotalShifts">0</p>
+            </div>
+            <div class="glass-card p-6 border-l-4 border-emerald-500">
+                <h3 class="text-gray-500 text-sm font-semibold uppercase tracking-wider">Médicos Plantonistas Ativos</h3>
+                <p class="text-3xl font-bold text-gray-900 mt-2" id="kpiActiveDoctors">0</p>
+            </div>
+            <div class="glass-card p-6 border-l-4 border-amber-500">
+                <h3 class="text-gray-500 text-sm font-semibold uppercase tracking-wider">Período Analisado</h3>
+                <p class="text-xl font-bold text-gray-900 mt-2" id="kpiPeriod">0 Meses / 0 Semanas</p>
+            </div>
+        </div>
+
+        <!-- Gráficos Principais -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Média Mensal -->
+            <div class="glass-card p-6">
+                <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    Média de Plantões por Mês (Qtd)
+                </h2>
+                <div class="relative h-72">
+                    <canvas id="chartMonthlyAvg"></canvas>
+                </div>
+            </div>
+
+            <!-- Carga Horária Semanal -->
+            <div class="glass-card p-6">
+                <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Carga Horária Média Semanal (Horas)
+                </h2>
+                <div class="relative h-72">
+                    <canvas id="chartWeeklyHours"></canvas>
+                </div>
+                <p class="text-xs text-gray-500 mt-2 text-center">*Considerando turnos de 12 horas</p>
+            </div>
+        </div>
+
+        <!-- Análises Adicionais -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Distribuição Dia/Noite -->
+            <div class="glass-card p-6 lg:col-span-1">
+                <h2 class="text-lg font-bold text-gray-800 mb-4 text-center">Proporção Global Dia vs Noite</h2>
+                <div class="relative h-60 w-full flex justify-center">
+                    <canvas id="chartDayNight"></canvas>
+                </div>
+            </div>
+
+            <!-- Plantões Finais de Semana -->
+            <div class="glass-card p-6 lg:col-span-2">
+                <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    Top 5: Plantões aos Finais de Semana (Sáb/Dom)
+                </h2>
+                <div class="relative h-60">
+                    <canvas id="chartWeekend"></canvas>
+                </div>
+            </div>
+
+            <!-- Tabela Detalhada -->
+            <div class="glass-card p-6 lg:col-span-3 overflow-hidden flex flex-col">
+                <h2 class="text-lg font-bold text-gray-800 mb-4">Detalhamento por Médico (Nome de Guerra)</h2>
+                <div class="overflow-x-auto flex-1">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b">
+                                <th class="p-3">Médico</th>
+                                <th class="p-3 text-center">Total (Qtd)</th>
+                                <th class="p-3 text-center">Dia / Noite</th>
+                                <th class="p-3 text-center">Finais de Semana</th>
+                                <th class="p-3 text-center">Média/Mês</th>
+                                <th class="p-3 text-center">Horas/Semana</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="text-sm divide-y divide-gray-100">
+                            <!-- Preenchido via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dados de amostra extraídos dos snippets enviados para demonstração inicial
+        const mockCSV = `Início	Término	SVC	Medico	Retens	Título	Dia Inteiro?	Descrição	Localização	Convidados	Enviar convites	Cor ID	Link Anexos	ID do Evento	Status
+01/02/2026	02/02/2026	DIA	1T (RM2-Md) COSTA, 1T (RM2-Md) SANTIAGO	1T (RM2-Md) KILDARE	📅  DIA: 1T (RM2-Md) COSTA, 1T (RM2-Md) SANTIAGO	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) COSTA, 1T (RM2-Md) SANTIAGO\n • RETÉM: 1T (RM2-Md) KILDARE"		dc08091998@gmail.com, sergioalencar97@gmail.com	TRUE	4		73g9arb5vd0r9gpsfdj19crh8c@google.com	Sincronizado
+02/02/2026	03/02/2026	DIA	1T (RM2Md-) BARBOSA, 1T (RM2-Md) VIANNA	1T (RM2-Md) CAMELO	📅  DIA: 1T (RM2Md-) BARBOSA, 1T (RM2-Md) VIANNA	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2Md-) BARBOSA, 1T (RM2-Md) VIANNA\n • RETÉM: 1T (RM2-Md) CAMELO"		gabrielviannaluna@gmail.com	TRUE	8		r7a61khcl840g8cg6otpmqh4gc@google.com	Sincronizado
+03/02/2026	04/02/2026	DIA	1T (RM2-Md) CAMELO, 1T (RM2-Md) ALBUQUERQUE	1T (RM2-Md) FILHO	📅  DIA: 1T (RM2-Md) CAMELO, 1T (RM2-Md) ALBUQUERQUE	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) CAMELO, 1T (RM2-Md) ALBUQUERQUE\n • RETÉM: 1T (RM2-Md) FILHO"		pablocpf@gmail.com, gustavoalbuquerque998@gmail.com	TRUE	8		5cu0dcq827dh9198fd6m40mfa8@google.com	Sincronizado
+04/02/2026	05/02/2026	DIA	1T (RM2-Md) BATISTA, 1T (RM2-Md) BARRETO	1T (RM2-Md) VIANNA	📅  DIA: 1T (RM2-Md) BATISTA, 1T (RM2-Md) BARRETO	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) BATISTA, 1T (RM2-Md) BARRETO\n • RETÉM: 1T (RM2-Md) VIANNA"		augusttobattistta@gmail.com, gustavobarretorr@gmail.com	TRUE	8		paph6f6pdn5rgd9prbr1e4b2t8@google.com	Sincronizado
+05/02/2026	06/02/2026	DIA	1T (RM2-Md) FILHO, 1T (RM2-Md) COSTA	1T (RM2-Md) BATISTA	📅  DIA: 1T (RM2-Md) FILHO, 1T (RM2-Md) COSTA	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) FILHO, 1T (RM2-Md) COSTA\n • RETÉM: 1T (RM2-Md) BATISTA"		antunesluiseduardo2@gmail.com, dc08091998@gmail.com	TRUE	8		h1ampbn8p7m11pdo1epje7i080@google.com	Sincronizado
+06/02/2026	07/02/2026	DIA	1T (RM2-Md) CAMELO, 1T (RM2-Md) BATISTA	1T (RM2-Md) KILDARE	📅  DIA: 1T (RM2-Md) CAMELO, 1T (RM2-Md) BATISTA	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) CAMELO, 1T (RM2-Md) BATISTA\n • RETÉM: 1T (RM2-Md) KILDARE"		pablocpf@gmail.com, augusttobattistta@gmail.com	TRUE	8		5pnjq5mjore08b8om508cgkjv4@google.com	Sincronizado
+07/02/2026	08/02/2026	DIA	1T (RM2-Md) SANTIAGO, 1T (RM2-Md) KILDARE	1T (RM2-Md) FILHO	📅  DIA: 1T (RM2-Md) SANTIAGO, 1T (RM2-Md) KILDARE	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) SANTIAGO, 1T (RM2-Md) KILDARE\n • RETÉM: 1T (RM2-Md) FILHO"		sergioalencar97@gmail.com, kil.herminio@gmail.com	TRUE	4		o0i20ik4sjepap979hb4kbiq9k@google.com	Sincronizado
+08/02/2026	09/02/2026	DIA	1T (RM2-Md) GUIMARÃES, 1T (RM2-Md) CAMELO	1T (RM2-Md) KILDARE	📅  DIA: 1T (RM2-Md) GUIMARÃES, 1T (RM2-Md) CAMELO	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) GUIMARÃES, 1T (RM2-Md) CAMELO\n • RETÉM: 1T (RM2-Md) KILDARE"		jgbmedufpe@gmail.com, pablocpf@gmail.com	TRUE	4		t4cn6ul8oe1cn0a222oo8039m8@google.com	Sincronizado
+09/02/2026	10/02/2026	DIA	1T (RM2-Md) VIANNA, 1T (RM2-Md) CAMELO	1T (RM2-Md) BARRETO	📅  DIA: 1T (RM2-Md) VIANNA, 1T (RM2-Md) CAMELO	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) VIANNA, 1T (RM2-Md) CAMELO\n • RETÉM: 1T (RM2-Md) BARRETO"		gabrielviannaluna@gmail.com, pablocpf@gmail.com	TRUE	8		57bung7335ao17un9500vgn89s@google.com	Sincronizado
+10/02/2026	11/02/2026	DIA	1T (RM2Md-) ALBUQUERQUE, 1T (RM2-Md) CAMELO	1T (RM2-Md) BARRETO	📅  DIA: 1T (RM2Md-) ALBUQUERQUE, 1T (RM2-Md) CAMELO	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2Md-) ALBUQUERQUE, 1T (RM2-Md) CAMELO\n • RETÉM: 1T (RM2-Md) BARRETO"		pablocpf@gmail.com	TRUE	8		74tea8pogepuf45dnltgo6vtmc@google.com	Sincronizado
+11/02/2026	12/02/2026	DIA	1T (RM2-Md) BARRETO, 1T (RM2-Md) COSTA	1T (RM2-Md) VIANNA	📅  DIA: 1T (RM2-Md) BARRETO, 1T (RM2-Md) COSTA	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) BARRETO, 1T (RM2-Md) COSTA\n • RETÉM: 1T (RM2-Md) VIANNA"		gustavobarretorr@gmail.com, dc08091998@gmail.com	TRUE	8		fadoiq30dbcoqa4i01jajii04g@google.com	Sincronizado
+12/02/2026	13/02/2026	DIA	1T (RM2-Md) FILHO, 1T (RM2Md-) KILDARE	1T (RM2-Md) BARBOSA	📅  DIA: 1T (RM2-Md) FILHO, 1T (RM2Md-) KILDARE	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) FILHO, 1T (RM2Md-) KILDARE\n • RETÉM: 1T (RM2-Md) BARBOSA"		antunesluiseduardo2@gmail.com	TRUE	8		k29p7hsu01kb9sk8179fs4uv44@google.com	Sincronizado
+13/02/2026	14/02/2026	DIA	1T (RM2-Md) CAMELO, 1T (RM2-Md) BARBOSA	1T (RM2-Md) SANTIAGO	📅  DIA: 1T (RM2-Md) CAMELO, 1T (RM2-Md) BARBOSA	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) CAMELO, 1T (RM2-Md) BARBOSA\n • RETÉM: 1T (RM2-Md) SANTIAGO"		pablocpf@gmail.com, lrbarbosasousa@gmail.com	TRUE	8		1jj66en3em4ghou5a0m31oq1do@google.com	Sincronizado
+14/02/2026	15/02/2026	DIA	1T (RM2-Md) BARBOSA, 1T (RM2-Md) SANTIAGO	1T (RM2-Md) GUIMARÃES	📅  DIA: 1T (RM2-Md) BARBOSA, 1T (RM2-Md) SANTIAGO	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) BARBOSA, 1T (RM2-Md) SANTIAGO\n • RETÉM: 1T (RM2-Md) GUIMARÃES"		lrbarbosasousa@gmail.com, sergioalencar97@gmail.com	TRUE	4		7r10oeb8q0h90a53ftbpgcjens@google.com	Sincronizado
+15/02/2026	16/02/2026	DIA	1T (RM2-Md) BARBOSA, 1T (RM2-Md) ALBUQUERQUE	1T (RM2-Md) CAMELO	📅  DIA: 1T (RM2-Md) BARBOSA, 1T (RM2-Md) ALBUQUERQUE	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) BARBOSA, 1T (RM2-Md) ALBUQUERQUE\n • RETÉM: 1T (RM2-Md) CAMELO"		lrbarbosasousa@gmail.com, gustavoalbuquerque998@gmail.com	TRUE	4		u708rm4iaih7o556jtivnod3eg@google.com	Sincronizado
+16/02/2026	17/02/2026	DIA	IT (RM2-Md) BARRETO, 1T (RM2-Md) VIANNA	1T (RM2Md-) ALBUQUERQUE	📅  DIA: IT (RM2-Md) BARRETO, 1T (RM2-Md) VIANNA	TRUE	"📅 SPA DIA\n • SVÇ: IT (RM2-Md) BARRETO, 1T (RM2-Md) VIANNA\n • RETÉM: 1T (RM2Md-) ALBUQUERQUE"		gabrielviannaluna@gmail.com	TRUE	3		l85e2jm478cu58rpjer5i8stfk@google.com	Sincronizado
+17/02/2026	18/02/2026	DIA	1T (RM2-Md) COSTA, 1T (RM2-Md) CAMELO	1T (RM2-Md) ALBUQUERQUE	📅  DIA: 1T (RM2-Md) COSTA, 1T (RM2-Md) CAMELO	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) COSTA, 1T (RM2-Md) CAMELO\n • RETÉM: 1T (RM2-Md) ALBUQUERQUE"		dc08091998@gmail.com, pablocpf@gmail.com	TRUE	3		1vsnv177n896if8tavn9i6jefg@google.com	Sincronizado
+18/02/2026	19/02/2026	DIA	1T (RM2-Md) FILHO, 1T (RM2-Md) BATISTA	1T (RM2-Md) COSTA	📅  DIA: 1T (RM2-Md) FILHO, 1T (RM2-Md) BATISTA	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) FILHO, 1T (RM2-Md) BATISTA\n • RETÉM: 1T (RM2-Md) COSTA"		antunesluiseduardo2@gmail.com, augusttobattistta@gmail.com	TRUE	3		re78vqc7gimit2g341c77r2s8o@google.com	Sincronizado
+19/02/2026	20/02/2026	DIA	1T (RM2-Md) FILHO, 1T (RM2-Md) KILDARE	1T (RM2-Md) BATISTA	📅  DIA: 1T (RM2-Md) FILHO, 1T (RM2-Md) KILDARE	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) FILHO, 1T (RM2-Md) KILDARE\n • RETÉM: 1T (RM2-Md) BATISTA"		antunesluiseduardo2@gmail.com, kil.herminio@gmail.com	TRUE	8		gombgmf666kt3amfte953un45k@google.com	Sincronizado
+20/02/2026	21/02/2026	DIA	1T (RM2-Md) GUIMARÃES, 1T (RM2-Md) CAMELO	1T (RM2-Md) FILHO	📅  DIA: 1T (RM2-Md) GUIMARÃES, 1T (RM2-Md) CAMELO	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) GUIMARÃES, 1T (RM2-Md) CAMELO\n • RETÉM: 1T (RM2-Md) FILHO"		jgbmedufpe@gmail.com, pablocpf@gmail.com	TRUE	8		8eb1eb7bal08hogns7cmt01fbk@google.com	Sincronizado
+21/02/2026	22/02/2026	DIA	1T (RM2-Md) VIANNA, 1T (RM2-Md) ALBUQUERQUE	1T (RM2-Md) COSTA	📅  DIA: 1T (RM2-Md) VIANNA, 1T (RM2-Md) ALBUQUERQUE	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) VIANNA, 1T (RM2-Md) ALBUQUERQUE\n • RETÉM: 1T (RM2-Md) COSTA"		gabrielviannaluna@gmail.com, gustavoalbuquerque998@gmail.com	TRUE	4		586gammgni74klsvma9al3e660@google.com	Sincronizado
+22/02/2026	23/02/2026	DIA	1T (RM2-Md) GUIMARÃES, 1T (RM2-Md) FILHO	1T (RM2-Md) BATISTA	📅  DIA: 1T (RM2-Md) GUIMARÃES, 1T (RM2-Md) FILHO	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) GUIMARÃES, 1T (RM2-Md) FILHO\n • RETÉM: 1T (RM2-Md) BATISTA"		jgbmedufpe@gmail.com, antunesluiseduardo2@gmail.com	TRUE	4		0jildv8pab2br6r1egig47bdbk@google.com	Sincronizado
+23/02/2026	24/02/2026	DIA	1T (RM2-Md) BARBOSA, 1T (RM2-Md) VIANNA	1T (RM2-Md) KILDARE	📅  DIA: 1T (RM2-Md) BARBOSA, 1T (RM2-Md) VIANNA	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) BARBOSA, 1T (RM2-Md) VIANNA\n • RETÉM: 1T (RM2-Md) KILDARE"		lrbarbosasousa@gmail.com, gabrielviannaluna@gmail.com	TRUE	8		tn8171pcv5v7md2t2o3qhc5d1g@google.com	Sincronizado
+24/02/2026	25/02/2026	DIA	1T (RM2-Md) KILDARE, 1T (RM2-Md) CAMELO	1T (RM2-Md) BARRETO	📅  DIA: 1T (RM2-Md) KILDARE, 1T (RM2-Md) CAMELO	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) KILDARE, 1T (RM2-Md) CAMELO\n • RETÉM: 1T (RM2-Md) BARRETO"		kil.herminio@gmail.com, pablocpf@gmail.com	TRUE	8		7ge3lct3s74jsa8fs73ej31uac@google.com	Sincronizado
+25/02/2026	26/02/2026	DIA	1T (RM2-Md) COSTA, 1T (RM2-Md) BARRETO	1T (RM2-Md) CAMELO	📅  DIA: 1T (RM2-Md) COSTA, 1T (RM2-Md) BARRETO	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) COSTA, 1T (RM2-Md) BARRETO\n • RETÉM: 1T (RM2-Md) CAMELO"		dc08091998@gmail.com, gustavobarretorr@gmail.com	TRUE	8		c55jantcdnb3g344c36u4kmqnk@google.com	Sincronizado
+26/02/2026	27/02/2026	DIA	1T (RM2-Md) FILHO, 1T (RM2-Md) KILDARE	1T (RM2-Md) SANTIAGO	📅  DIA: 1T (RM2-Md) FILHO, 1T (RM2-Md) KILDARE	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) FILHO, 1T (RM2-Md) KILDARE\n • RETÉM: 1T (RM2-Md) SANTIAGO"		antunesluiseduardo2@gmail.com, kil.herminio@gmail.com	TRUE	8		25arm745c3iatead836q4up570@google.com	Sincronizado
+27/02/2026	28/02/2026	DIA	1T (RM2Md-) CAMELO, 1T (RM2-Md) KILDARE	1T (RM2-Md) GUIMARÃES	📅  DIA: 1T (RM2Md-) CAMELO, 1T (RM2-Md) KILDARE	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2Md-) CAMELO, 1T (RM2-Md) KILDARE\n • RETÉM: 1T (RM2-Md) GUIMARÃES"		kil.herminio@gmail.com	TRUE	8		b81vv0e61dd3h7fq1tgu7fkq8s@google.com	Sincronizado
+28/02/2026	01/03/2026	DIA	1T (RM2-Md) SANTIAGO, 1T (RM2-Md) BARRETO	1T (RM2-Md) GUIMARÃES	📅  DIA: 1T (RM2-Md) SANTIAGO, 1T (RM2-Md) BARRETO	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) SANTIAGO, 1T (RM2-Md) BARRETO\n • RETÉM: 1T (RM2-Md) GUIMARÃES"		sergioalencar97@gmail.com, gustavobarretorr@gmail.com	TRUE	4		ust6msa0tt2584fl0vuh3mabl0@google.com	Sincronizado
+01/02/2026	02/02/2026	NOITE	1T (RM2-Md) SANTIAGO	CT (MD) SEIXAS	📅  NOITE: 1T (RM2-Md) SANTIAGO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) SANTIAGO\n • RETÉM: CT (MD) SEIXAS"		sergioalencar97@gmail.com	TRUE	4		hsf664d1o8g1l6su3m42i23pnk@google.com	Sincronizado
+02/02/2026	03/02/2026	NOITE	1T (RM2-Md) RAYOL	CT (RM2-Md) JÚLIO CÉSAR	📅  NOITE: 1T (RM2-Md) RAYOL	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) RAYOL\n • RETÉM: CT (RM2-Md) JÚLIO CÉSAR"		melorayol@gmail.com	TRUE	8		a506chnqlf4sqk9g4t4qitp6s0@google.com	Sincronizado
+03/02/2026	04/02/2026	NOITE	1T (RM2-Md) BARRETO	1T (Md) VALERIA	📅  NOITE: 1T (RM2-Md) BARRETO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) BARRETO\n • RETÉM: 1T (Md) VALERIA"		gustavobarretorr@gmail.com	TRUE	8		22quliup19bf4clbrcmqvajkkk@google.com	Sincronizado
+04/02/2026	05/02/2026	NOITE	1T (RM2-Md) BATISTA	CT (Md) SEIXAS	📅  NOITE: 1T (RM2-Md) BATISTA	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) BATISTA\n • RETÉM: CT (Md) SEIXAS"		augusttobattistta@gmail.com	TRUE	8		lk071m8h29ei07rbtsc2edo05s@google.com	Sincronizado
+05/02/2026	06/02/2026	NOITE	1T (RM2-Md) FILHO	CT (Md) MAURISTON	📅  NOITE: 1T (RM2-Md) FILHO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) FILHO\n • RETÉM: CT (Md) MAURISTON"		antunesluiseduardo2@gmail.com	TRUE	8		1rhnbf67u1mgamfr8bdi8m2qms@google.com	Sincronizado
+06/02/2026	07/02/2026	NOITE	1T (RM2-Md) SANTIAGO	CT (Md) LUZ	📅  NOITE: 1T (RM2-Md) SANTIAGO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) SANTIAGO\n • RETÉM: CT (Md) LUZ"		sergioalencar97@gmail.com	TRUE	8		hobbpbnp6jrc21q1vmmrpa1888@google.com	Sincronizado
+07/02/2026	08/02/2026	NOITE	1T (RM2-Md) KILDARE	CT (RM2-Md) JÚLIO CÉSAR	📅  NOITE: 1T (RM2-Md) KILDARE	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) KILDARE\n • RETÉM: CT (RM2-Md) JÚLIO CÉSAR"		kil.herminio@gmail.com	TRUE	4		dfdoon23sn8ruaa28mmoumpb5c@google.com	Sincronizado
+08/02/2026	09/02/2026	NOITE	1T (RM2-Md) BARRETO	CT (MD) SEIXAS	📅  NOITE: 1T (RM2-Md) BARRETO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) BARRETO\n • RETÉM: CT (MD) SEIXAS"		gustavobarretorr@gmail.com	TRUE	4		1v3f72di296uehhj052frqj4vg@google.com	Sincronizado
+09/02/2026	10/02/2026	NOITE	1T (RM2-Md) FILHO	CT (RM2-Md) JÚLIO CÉSAR	📅  NOITE: 1T (RM2-Md) FILHO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) FILHO\n • RETÉM: CT (RM2-Md) JÚLIO CÉSAR"		antunesluiseduardo2@gmail.com	TRUE	8		pcvvdkh80quu3n50cjttmh1f1k@google.com	Sincronizado
+10/02/2026	11/02/2026	NOITE	1T (RM2-Md) BARRETO	CT (Md) LUZ	📅  NOITE: 1T (RM2-Md) BARRETO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) BARRETO\n • RETÉM: CT (Md) LUZ"		gustavobarretorr@gmail.com	TRUE	8		rlnfedvmud5msb9up73lj8a9ak@google.com	Sincronizado
+11/02/2026	12/02/2026	NOITE	1T (RM2-Md) BATISTA	CT (Md) FRANÇA	📅  NOITE: 1T (RM2-Md) BATISTA	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) BATISTA\n • RETÉM: CT (Md) FRANÇA"		augusttobattistta@gmail.com	TRUE	8		qd1p5o293hui6d0i83i89sfuko@google.com	Sincronizado
+12/02/2026	13/02/2026	NOITE	1T (RM2-Md) FILHO	17 (Md) MÔNICA VIRGÍNIA	📅  NOITE: 1T (RM2-Md) FILHO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) FILHO\n • RETÉM: 17 (Md) MÔNICA VIRGÍNIA"		antunesluiseduardo2@gmail.com	TRUE	8		53mes488k5a6jjgjmc3mj6cksc@google.com	Sincronizado
+13/02/2026	14/02/2026	NOITE	1T (RM2-Md) SANTIAGO	CT (RM2-Md) CAMPOS	📅  NOITE: 1T (RM2-Md) SANTIAGO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) SANTIAGO\n • RETÉM: CT (RM2-Md) CAMPOS"		sergioalencar97@gmail.com	TRUE	8		rjokhmsa1pl45sdf9r5hbt9rk4@google.com	Sincronizado
+14/02/2026	15/02/2026	NOITE	1T (RM2-Md) ALBUQUERQUE	1T (RM2-Md) BARBOSA	📅  NOITE: 1T (RM2-Md) ALBUQUERQUE	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) ALBUQUERQUE\n • RETÉM: 1T (RM2-Md) BARBOSA"		gustavoalbuquerque998@gmail.com	TRUE	4		cb67jdbifln4ujjgf2nlbc9jg8@google.com	Sincronizado
+15/02/2026	16/02/2026	NOITE	1T (RM2-Md) BARBOSA	1T (RM2-Md) ALBUQUERQUE	📅  NOITE: 1T (RM2-Md) BARBOSA	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) BARBOSA\n • RETÉM: 1T (RM2-Md) ALBUQUERQUE"		lrbarbosasousa@gmail.com	TRUE	4		dvr9l78pp3hf78vbljov1ner9c@google.com	Sincronizado
+01/01/2026	02/01/2026	DIA	2T (RM2-Md) ALBUQUERQUE, 2T (RM2-Md) DIOGENES	2T (RM2-Md) BARBOSA	📅  DIA: 2T (RM2-Md) ALBUQUERQUE, 2T (RM2-Md) DIOGENES	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) ALBUQUERQUE, 2T (RM2-Md) DIOGENES\n • RETÉM: 2T (RM2-Md) BARBOSA"			TRUE	3		974c23klhml38k8lib6s60vu74@google.com	Sincronizado
+02/01/2026	03/01/2026	DIA	2T (RM2-Md) OLIVEIRA, 2T (RM2-Md) ARRUDA	2T (RM2-Md) MEDEIROS	📅  DIA: 2T (RM2-Md) OLIVEIRA, 2T (RM2-Md) ARRUDA	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) OLIVEIRA, 2T (RM2-Md) ARRUDA\n • RETÉM: 2T (RM2-Md) MEDEIROS"			TRUE	8		m76qt6fhpv1qnfm2qlkaoiiuco@google.com	Sincronizado
+03/01/2026	04/01/2026	DIA	2T (RM2-Md) GUIMARÃES, 2T (RM2-Md) DIOGENES	2T (RM2-Md) MEDEIROS	📅  DIA: 2T (RM2-Md) GUIMARÃES, 2T (RM2-Md) DIOGENES	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) GUIMARÃES, 2T (RM2-Md) DIOGENES\n • RETÉM: 2T (RM2-Md) MEDEIROS"			TRUE	4		mndkrc85n6ulaphdlsd74ohq4g@google.com	Sincronizado
+04/01/2026	05/01/2026	DIA	2T (RM2-Md) KILDARE, 1T (RM2-Md) XAVIER	2T (RM2-Md) DIOGENES	📅  DIA: 2T (RM2-Md) KILDARE, 1T (RM2-Md) XAVIER	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) KILDARE, 1T (RM2-Md) XAVIER\n • RETÉM: 2T (RM2-Md) DIOGENES"			TRUE	4		g88relofs5ngggvk7l1iuk09ek@google.com	Sincronizado
+05/01/2026	06/01/2026	DIA	1T (RM2-Md) VIANNA, 2T (RM2-Md) BARBOSA	1T (RM2-Md) DUBOURCQ	📅  DIA: 1T (RM2-Md) VIANNA, 2T (RM2-Md) BARBOSA	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) VIANNA, 2T (RM2-Md) BARBOSA\n • RETÉM: 1T (RM2-Md) DUBOURCQ"		gabrielviannaluna@gmail.com	TRUE	8		po7n4oblbu9ki0nk8n4duhdpm4@google.com	Sincronizado
+06/01/2026	07/01/2026	DIA	2T (RM2-Md) GUIMARÃES, 2T (RM2-Md) TRINDADE	1T (RM2-Md) ALVES	📅  DIA: 2T (RM2-Md) GUIMARÃES, 2T (RM2-Md) TRINDADE	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) GUIMARÃES, 2T (RM2-Md) TRINDADE\n • RETÉM: 1T (RM2-Md) ALVES"			TRUE	8		0v4h2enei8dv48tm2vec8tgg3c@google.com	Sincronizado
+07/01/2026	08/01/2026	DIA	2T (RM2-Md) COSTA, 2T (RM2-Md) ALBUQUERQUE	1T (RM2-Md) ALVES	📅  DIA: 2T (RM2-Md) COSTA, 2T (RM2-Md) ALBUQUERQUE	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) COSTA, 2T (RM2-Md) ALBUQUERQUE\n • RETÉM: 1T (RM2-Md) ALVES"			TRUE	8		f0lftratsf2tg73h4kic49adu4@google.com	Sincronizado
+08/01/2026	09/01/2026	DIA	2T (RM2-Md) CAMELO, 2T (RM2-Md) CARVALHO	2T (RM2-Md) KILDARE	📅  DIA: 2T (RM2-Md) CAMELO, 2T (RM2-Md) CARVALHO	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) CAMELO, 2T (RM2-Md) CARVALHO\n • RETÉM: 2T (RM2-Md) KILDARE"			TRUE	8		7g7kij07hdrbhrv8j97bo9nkco@google.com	Sincronizado
+09/01/2026	10/01/2026	DIA	2T (RM2-Md) MEDEIROS, 2T (RM2-Md) ARRUDA	2T (RM2-Md) KILDARE	📅  DIA: 2T (RM2-Md) MEDEIROS, 2T (RM2-Md) ARRUDA	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) MEDEIROS, 2T (RM2-Md) ARRUDA\n • RETÉM: 2T (RM2-Md) KILDARE"			TRUE	8		qg50db5vn54f11h13jpctfl2m4@google.com	Sincronizado
+10/01/2026	11/01/2026	DIA	2T (RM2-Md) CAMELO, 2T (RM2-Md) DIOGENES	2T (RM2-Md) CARVALHO	📅  DIA: 2T (RM2-Md) CAMELO, 2T (RM2-Md) DIOGENES	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) CAMELO, 2T (RM2-Md) DIOGENES\n • RETÉM: 2T (RM2-Md) CARVALHO"			TRUE	4		auvnuhe5o1fv11lapf3u38br60@google.com	Sincronizado
+01/01/2026	02/01/2026	DIA	1T (RM2-Md) FILHO, 1T (RM2-Md) RAYOL	2T (RM2-Md) DIOGENES	📅  DIA: 1T (RM2-Md) FILHO, 1T (RM2-Md) RAYOL	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) FILHO, 1T (RM2-Md) RAYOL\n • RETÉM: 2T (RM2-Md) DIOGENES"		antunesluiseduardo2@gmail.com, melorayol@gmail.com	TRUE	3		u1q7ulikgmp7bsrili5ka5vpjk@google.com	Sincronizado
+02/01/2026	03/01/2026	NOITE	1T (RM2-Md) FILHO, 1T (RM2-Md) SANTIAGO	1T (RM2-Md) XAVIER	📅  NOITE: 1T (RM2-Md) FILHO, 1T (RM2-Md) SANTIAGO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) FILHO, 1T (RM2-Md) SANTIAGO\n • RETÉM: 1T (RM2-Md) XAVIER"		antunesluiseduardo2@gmail.com, sergioalencar97@gmail.com	TRUE	8		boegrmga7v2jtddifam14mptog@google.com	Sincronizado
+03/01/2026	04/01/2026	NOITE	1T (RM2-Md) XAVIER, 2T (RM2-Md) GUIMARÃES	1T (RM2-Md) FILHO	📅  NOITE: 1T (RM2-Md) XAVIER, 2T (RM2-Md) GUIMARÃES	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) XAVIER, 2T (RM2-Md) GUIMARÃES\n • RETÉM: 1T (RM2-Md) FILHO"			TRUE	4		jl9fscg4k2h48a20o0l6bgitio@google.com	Sincronizado
+04/01/2026	05/01/2026	NOITE	1T (RM2-Md) SANTIAGO, 1T (RM2-Md) BARRETO	2T (RM2-Md) MEDEIROS	📅  NOITE: 1T (RM2-Md) SANTIAGO, 1T (RM2-Md) BARRETO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) SANTIAGO, 1T (RM2-Md) BARRETO\n • RETÉM: 2T (RM2-Md) MEDEIROS"		sergioalencar97@gmail.com, gustavobarretorr@gmail.com	TRUE	4		b7u33i02i15t2iegkhgj1vpri4@google.com	Sincronizado
+05/01/2026	06/01/2026	NOITE	2T (RM2-Md) MEDEIROS, 2T (RM2-Md) MATTOS	2T (RM2-Md) ARRUDA	📅  NOITE: 2T (RM2-Md) MEDEIROS, 2T (RM2-Md) MATTOS	TRUE	"📅 SPA NOITE\n • SVÇ: 2T (RM2-Md) MEDEIROS, 2T (RM2-Md) MATTOS\n • RETÉM: 2T (RM2-Md) ARRUDA"			TRUE	8		n47u8moj9nceiblcpmcdhuhvdc@google.com	Sincronizado
+06/01/2026	07/01/2026	NOITE	1T (RM2-Md) ALVES, 1T (RM2-Md) RAYOL	1T (RM2-Md) SANTIAGO	📅  NOITE: 1T (RM2-Md) ALVES, 1T (RM2-Md) RAYOL	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) ALVES, 1T (RM2-Md) RAYOL\n • RETÉM: 1T (RM2-Md) SANTIAGO"		melorayol@gmail.com	TRUE	8		11rvl3icitsqnrko0mbrgvakdo@google.com	Sincronizado
+07/01/2026	08/01/2026	NOITE	2T (RM2-Md) KILDARE, 1T (RM2-Md) FILHO	1T (RM2-Md) BARRETO	📅  NOITE: 2T (RM2-Md) KILDARE, 1T (RM2-Md) FILHO	TRUE	"📅 SPA NOITE\n • SVÇ: 2T (RM2-Md) KILDARE, 1T (RM2-Md) FILHO\n • RETÉM: 1T (RM2-Md) BARRETO"		antunesluiseduardo2@gmail.com	TRUE	8		i96rc1i96i8a3e8h7jsvd3m2r0@google.com	Sincronizado
+08/01/2026	09/01/2026	NOITE	1T (RM2-Md) BATISTA, 1T (RM2-Md) SANTIAGO	1T (RM2-Md) RAYOL	📅  NOITE: 1T (RM2-Md) BATISTA, 1T (RM2-Md) SANTIAGO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) BATISTA, 1T (RM2-Md) SANTIAGO\n • RETÉM: 1T (RM2-Md) RAYOL"		augusttobattistta@gmail.com, sergioalencar97@gmail.com	TRUE	8		aldsils5auvrbb9su8pk1l2le0@google.com	Sincronizado
+09/01/2026	10/01/2026	NOITE	1T (RM2-Md) FILHO, 1T (RM2-Md) SANTIAGO	1T (RM2-Md) RÊGO	📅  NOITE: 1T (RM2-Md) FILHO, 1T (RM2-Md) SANTIAGO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) FILHO, 1T (RM2-Md) SANTIAGO\n • RETÉM: 1T (RM2-Md) RÊGO"		antunesluiseduardo2@gmail.com, sergioalencar97@gmail.com	TRUE	8		vmjb5oio4vkmg5gt3mja3577p0@google.com	Sincronizado
+10/01/2026	11/01/2026	NOITE	2T (RM2-Md) CAMELO, 1T (RM2-Md) DUBOURCQ	2T (RM2-Md) KILDARE	📅  NOITE: 2T (RM2-Md) CAMELO, 1T (RM2-Md) DUBOURCQ	TRUE	"📅 SPA NOITE\n • SVÇ: 2T (RM2-Md) CAMELO, 1T (RM2-Md) DUBOURCQ\n • RETÉM: 2T (RM2-Md) KILDARE"			TRUE	4		3u0uq50ni0ve8370mjep8st86s@google.com	Sincronizado
+01/12/2025	02/12/2025	DIA	1T (RM2-Md) VIANNA, 2T (RM2-Md) BARBOSA	2T (RM2-Md) CARVALHO	📅  DIA: 1T (RM2-Md) VIANNA, 2T (RM2-Md) BARBOSA	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) VIANNA, 2T (RM2-Md) BARBOSA\n • RETÉM: 2T (RM2-Md) CARVALHO"		gabrielviannaluna@gmail.com	TRUE	8		68pvkqf3vktur12vchg9scpnkg@google.com	Sincronizado
+02/12/2025	03/12/2025	DIA	2T (RM2-Md) TRINDADE, 2T (RM2-Md) MEDEIROS	1T (RM2-Md) ALVES	📅  DIA: 2T (RM2-Md) TRINDADE, 2T (RM2-Md) MEDEIROS	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) TRINDADE, 2T (RM2-Md) MEDEIROS\n • RETÉM: 1T (RM2-Md) ALVES"			TRUE	8		5vcannr034ft63h2cda0vktkfo@google.com	Sincronizado
+03/12/2025	04/12/2025	DIA	2T (RM2-Md) ALBUQUERQUE, 2T (RM2Md-) COSTA	1T (RM2-Md) ALVES	📅  DIA: 2T (RM2-Md) ALBUQUERQUE, 2T (RM2Md-) COSTA	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) ALBUQUERQUE, 2T (RM2Md-) COSTA\n • RETÉM: 1T (RM2-Md) ALVES"			TRUE	8		ofat8a9htch9a4ia8grukmeen8@google.com	Sincronizado
+04/12/2025	05/12/2025	DIA	2T (RM2-Md) CAMELO, 2T (RM2Md-) CARVALHO	1T (RM2-Md) BATISTA	📅  DIA: 2T (RM2-Md) CAMELO, 2T (RM2Md-) CARVALHO	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) CAMELO, 2T (RM2Md-) CARVALHO\n • RETÉM: 1T (RM2-Md) BATISTA"			TRUE	8		2o3tft8m4e72eqielkodcof0j4@google.com	Sincronizado
+05/12/2025	06/12/2025	DIA	2T (RM2-Md) ARRUDA, 2T (RM2-Md) OLIVEIRA	1T (RM2-Md) BATISTA	📅  DIA: 2T (RM2-Md) ARRUDA, 2T (RM2-Md) OLIVEIRA	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) ARRUDA, 2T (RM2-Md) OLIVEIRA\n • RETÉM: 1T (RM2-Md) BATISTA"			TRUE	8		ovf0p6q54lgfg64768pg3nqgq0@google.com	Sincronizado
+06/12/2025	07/12/2025	DIA	2T (RM2Md-) CARVALHO, 2T (RM2-Md) DIOGENES	2T (RM2-Md) ALBUQUERQUE	📅  DIA: 2T (RM2Md-) CARVALHO, 2T (RM2-Md) DIOGENES	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2Md-) CARVALHO, 2T (RM2-Md) DIOGENES\n • RETÉM: 2T (RM2-Md) ALBUQUERQUE"			TRUE	4		35k67knuid8nmlf60csfg46ius@google.com	Sincronizado
+07/12/2025	08/12/2025	DIA	1T (RM2-Md) BARRETO, 2T (RM2Md-) ALBUQUERQUE	2T (RM2-Md) GUIMARÃES	📅  DIA: 1T (RM2-Md) BARRETO, 2T (RM2Md-) ALBUQUERQUE	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) BARRETO, 2T (RM2Md-) ALBUQUERQUE\n • RETÉM: 2T (RM2-Md) GUIMARÃES"		gustavobarretorr@gmail.com	TRUE	4		ei63a0grde9ltekf7bi494j8s0@google.com	Sincronizado
+08/12/2025	09/12/2025	DIA	1T (RM2-Md) VIANNA, 2T (RM2Md-) BARBOSA	2T (RM2-Md) TRINDADE	📅  DIA: 1T (RM2-Md) VIANNA, 2T (RM2Md-) BARBOSA	TRUE	"📅 SPA DIA\n • SVÇ: 1T (RM2-Md) VIANNA, 2T (RM2Md-) BARBOSA\n • RETÉM: 2T (RM2-Md) TRINDADE"		gabrielviannaluna@gmail.com	TRUE	8		iaijmcfvp4r18qki9b9lfja900@google.com	Sincronizado
+09/12/2025	10/12/2025	DIA	2T (RM2-Md) TRINDADE, 2T (RM2Md-) ALBUQUERQUE	2T (RM2-Md) MEDEIROS	📅  DIA: 2T (RM2-Md) TRINDADE, 2T (RM2Md-) ALBUQUERQUE	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) TRINDADE, 2T (RM2Md-) ALBUQUERQUE\n • RETÉM: 2T (RM2-Md) MEDEIROS"			TRUE	8		m950bjru2s9i6a333a0ss7ero8@google.com	Sincronizado
+10/12/2025	11/12/2025	DIA	2T (RM2-Md) ALBUQUERQUE, 2T (RM2Md-) COSTA	1T (RM2-Md) BARRETO	📅  DIA: 2T (RM2-Md) ALBUQUERQUE, 2T (RM2Md-) COSTA	TRUE	"📅 SPA DIA\n • SVÇ: 2T (RM2-Md) ALBUQUERQUE, 2T (RM2Md-) COSTA\n • RETÉM: 1T (RM2-Md) BARRETO"			TRUE	8		rf84npa39hllot8nq4o5ntssqo@google.com	Sincronizado
+01/12/2025	02/12/2025	NOITE	2T (RM2-Md) KILDARE, 2T (RM2-Md) MATTOS	1T (RM2-Md) VIANNA	📅  NOITE: 2T (RM2-Md) KILDARE, 2T (RM2-Md) MATTOS	TRUE	"📅 SPA NOITE\n • SVÇ: 2T (RM2-Md) KILDARE, 2T (RM2-Md) MATTOS\n • RETÉM: 1T (RM2-Md) VIANNA"			TRUE	8		dnato0no2gp66m2nvmbhmifhok@google.com	Sincronizado
+02/12/2025	03/12/2025	NOITE	1T (RM2-Md) ALVES, 1T (RM2-Md) RAYOL	1T (RM2-Md) FILHO	📅  NOITE: 1T (RM2-Md) ALVES, 1T (RM2-Md) RAYOL	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) ALVES, 1T (RM2-Md) RAYOL\n • RETÉM: 1T (RM2-Md) FILHO"		melorayol@gmail.com	TRUE	8		ibqd560mmod1n8dgda85tqanis@google.com	Sincronizado
+03/12/2025	04/12/2025	NOITE	1T (RM2-Md) BATISTA, 1T (RM2-Md) FILHO	1T (RM2-Md) RAYOL	📅  NOITE: 1T (RM2-Md) BATISTA, 1T (RM2-Md) FILHO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) BATISTA, 1T (RM2-Md) FILHO\n • RETÉM: 1T (RM2-Md) RAYOL"		augusttobattistta@gmail.com, antunesluiseduardo2@gmail.com	TRUE	8		aakbn65v6bto1s0tanvf0tdogs@google.com	Sincronizado
+04/12/2025	05/12/2025	NOITE	1T (RM2-Md) BATISTA, 2T (RM2-Md) OLIVEIRA	2T (RM2Md-) KILDARE	📅  NOITE: 1T (RM2-Md) BATISTA, 2T (RM2-Md) OLIVEIRA	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) BATISTA, 2T (RM2-Md) OLIVEIRA\n • RETÉM: 2T (RM2Md-) KILDARE"		augusttobattistta@gmail.com	TRUE	8		bkoe79gesoajr5lhkpjn365h2s@google.com	Sincronizado
+05/12/2025	06/12/2025	NOITE	1T (RM2-Md) FILHO, 1T (RM2-Md) RAYOL	1T (RM2-Md) RÊGO	📅  NOITE: 1T (RM2-Md) FILHO, 1T (RM2-Md) RAYOL	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) FILHO, 1T (RM2-Md) RAYOL\n • RETÉM: 1T (RM2-Md) RÊGO"		antunesluiseduardo2@gmail.com, melorayol@gmail.com	TRUE	8		j6dq3ici5ftusjtv2h9s0uh7pk@google.com	Sincronizado
+06/12/2025	07/12/2025	NOITE	2T (RM2-Md) GUIMARÃES, 1T (RM2-Md) FILHO	2T (RM2-Md) CARVALHO	📅  NOITE: 2T (RM2-Md) GUIMARÃES, 1T (RM2-Md) FILHO	TRUE	"📅 SPA NOITE\n • SVÇ: 2T (RM2-Md) GUIMARÃES, 1T (RM2-Md) FILHO\n • RETÉM: 2T (RM2-Md) CARVALHO"		antunesluiseduardo2@gmail.com	TRUE	4		n6p62u01gt527ivhrmn978fo74@google.com	Sincronizado
+07/12/2025	08/12/2025	NOITE	2T (RM2-Md) KILDARE, 1T (RM2-Md) BARRETO	1T (RM2-Md) RÊGO	📅  NOITE: 2T (RM2-Md) KILDARE, 1T (RM2-Md) BARRETO	TRUE	"📅 SPA NOITE\n • SVÇ: 2T (RM2-Md) KILDARE, 1T (RM2-Md) BARRETO\n • RETÉM: 1T (RM2-Md) RÊGO"		gustavobarretorr@gmail.com	TRUE	4		7dgg15uu3l1ai7kcgt0q868e5o@google.com	Sincronizado
+08/12/2025	09/12/2025	NOITE	1T (RM2-Md) RAYOL, 2T (RM2-Md) MATTOS	1T (RM2Md-) VIANNA	📅  NOITE: 1T (RM2-Md) RAYOL, 2T (RM2-Md) MATTOS	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) RAYOL, 2T (RM2-Md) MATTOS\n • RETÉM: 1T (RM2Md-) VIANNA"		melorayol@gmail.com	TRUE	8		59da4jtkbbt00t81vmm9nq5jlg@google.com	Sincronizado
+09/12/2025	10/12/2025	NOITE	2T (RM2Md-) MEDEIROS, 1T (RM2-Md) FILHO	2T (RM2-Md) MATTOS	📅  NOITE: 2T (RM2Md-) MEDEIROS, 1T (RM2-Md) FILHO	TRUE	"📅 SPA NOITE\n • SVÇ: 2T (RM2Md-) MEDEIROS, 1T (RM2-Md) FILHO\n • RETÉM: 2T (RM2-Md) MATTOS"		antunesluiseduardo2@gmail.com	TRUE	8		13hp2ci1vck6dmgkt6rn97d29k@google.com	Sincronizado
+10/12/2025	11/12/2025	NOITE	1T (RM2-Md) RAYOL, 1T (RM2Md-) FILHO	1T (RM2-Md) BARRETO	📅  NOITE: 1T (RM2-Md) RAYOL, 1T (RM2Md-) FILHO	TRUE	"📅 SPA NOITE\n • SVÇ: 1T (RM2-Md) RAYOL, 1T (RM2Md-) FILHO\n • RETÉM: 1T (RM2-Md) BARRETO"		melorayol@gmail.com	TRUE	8		0gd9prnrpn505151nlptvn45gc@google.com	Sincronizado`;
+
+        // Variáveis globais para os gráficos
+        let chartMonthlyAvgInstance = null;
+        let chartWeeklyHoursInstance = null;
+        let chartDayNightInstance = null;
+        let chartWeekendInstance = null;
+
+        function processData(csvText) {
+            // Utilizando PapaParse para resolver qualquer problema com separadores e vírgulas dentro de células
+            const parsed = Papa.parse(csvText.trim(), {
+                header: true,
+                skipEmptyLines: true
+            });
+
+            if (parsed.errors.length > 0 && parsed.data.length === 0) {
+                alert("Erro ao ler o arquivo. Certifique-se de que é um formato válido.");
+                return null;
+            }
+
+            const dataRows = parsed.data;
+            let minDate = new Date(8640000000000000);
+            let maxDate = new Date(-8640000000000000);
+            const doctorStats = {};
+            const uniqueMonths = new Set();
+            let totalShiftsProcessed = 0;
+            let globalDay = 0;
+            let globalNight = 0;
+
+            dataRows.forEach(row => {
+                // Suporte para variações nos nomes das colunas
+                const svcCol = row['SVC'] || row['svc'] || row['Svc'];
+                const medicoCol = row['Medico'] || row['Médico'] || row['medico'];
+                const inicioCol = row['Início'] || row['Inicio'] || row['inicio'] || row['Data'];
+
+                if (!svcCol || !medicoCol) return;
+
+                const svc = svcCol.toUpperCase().trim();
+                // Filtro 1: Apenas DIA ou NOITE
+                if (svc !== 'DIA' && svc !== 'NOITE') return;
+
+                // Processamento de Datas para Finais de Semana e Médias
+                let isWeekend = false;
+                if (inicioCol) {
+                    const dateStr = inicioCol.split(' ')[0]; 
+                    const dateParts = dateStr.split('/');
+                    if (dateParts.length >= 3) {
+                        const d = new Date(dateParts[2], parseInt(dateParts[1]) - 1, dateParts[0]);
+                        if (!isNaN(d.getTime())) {
+                            if (d < minDate) minDate = d;
+                            if (d > maxDate) maxDate = d;
+                            uniqueMonths.add(`${dateParts[2]}-${dateParts[1]}`);
+                            isWeekend = (d.getDay() === 0 || d.getDay() === 6);
+                        }
+                    }
+                }
+
+                // Processamento dos Médicos
+                const cleanStr = medicoCol.replace(/^"|"$/g, '');
+                const medicosList = cleanStr.split(',');
+
+                medicosList.forEach(med => {
+                    const m = med.trim();
+                    if (!m) return;
+                    
+                    // Filtro 2 e 3: Extrair Nome de Guerra (após parênteses)
+                    const parts = m.split(')');
+                    let warName = parts.length > 1 ? parts.pop().trim() : m;
+                    
+                    if (!warName) warName = "DESCONHECIDO";
+
+                    if (!doctorStats[warName]) {
+                        doctorStats[warName] = { total: 0, day: 0, night: 0, weekend: 0 };
+                    }
+                    
+                    doctorStats[warName].total += 1;
+                    if (isWeekend) doctorStats[warName].weekend += 1;
+                    totalShiftsProcessed++;
+
+                    if (svc === 'DIA') {
+                        doctorStats[warName].day += 1;
+                        globalDay++;
+                    } else if (svc === 'NOITE') {
+                        doctorStats[warName].night += 1;
+                        globalNight++;
+                    }
+                });
+            });
+
+            // Cálculos de tempo para médias
+            let numMonths = uniqueMonths.size || 1;
+            
+            let daysDiff = 30; // padrão
+            if (minDate <= maxDate) {
+                daysDiff = (maxDate.getTime() - minDate.getTime()) / (1000 * 60 * 60 * 24);
+                if (daysDiff === 0) daysDiff = 1;
+            }
+            let numWeeks = daysDiff / 7;
+            if (numWeeks < 1) numWeeks = 1;
+
+            const roundedWeeks = numWeeks.toFixed(1);
+
+            const doctorArray = Object.keys(doctorStats).map(name => {
+                const stats = doctorStats[name];
+                return {
+                    name: name,
+                    total: stats.total,
+                    day: stats.day,
+                    night: stats.night,
+                    weekend: stats.weekend,
+                    monthlyAvg: parseFloat((stats.total / numMonths).toFixed(2)),
+                    weeklyHours: parseFloat(((stats.total / numWeeks) * 12).toFixed(2)) // 12h por plantão
+                };
+            }).sort((a, b) => b.total - a.total);
+
+            return {
+                doctors: doctorArray,
+                summary: {
+                    totalShifts: totalShiftsProcessed,
+                    activeDoctors: doctorArray.length,
+                    monthsStr: numMonths,
+                    weeksStr: roundedWeeks,
+                    globalDay: globalDay,
+                    globalNight: globalNight
+                }
+            };
+        }
+
+        function renderDashboard(data) {
+            if (!data || data.doctors.length === 0) {
+                alert("Nenhum dado válido de plantão (DIA/NOITE) encontrado na coluna Medico.");
+                return;
+            }
+
+            document.getElementById('kpiTotalShifts').innerText = data.summary.totalShifts;
+            document.getElementById('kpiActiveDoctors').innerText = data.summary.activeDoctors;
+            document.getElementById('kpiPeriod').innerText = `${data.summary.monthsStr} Mes(es) / ${data.summary.weeksStr} Semanas`;
+
+            const labels = data.doctors.map(d => d.name);
+            const monthlyData = data.doctors.map(d => d.monthlyAvg);
+            const weeklyData = data.doctors.map(d => d.weeklyHours);
+
+            const colorBlue = 'rgba(59, 130, 246, 0.8)';
+            const colorIndigo = 'rgba(99, 102, 241, 0.8)';
+
+            // --- Gráfico 1: Média Mensal ---
+            if (chartMonthlyAvgInstance) chartMonthlyAvgInstance.destroy();
+            chartMonthlyAvgInstance = new Chart(document.getElementById('chartMonthlyAvg'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Média de Plantões/Mês',
+                        data: monthlyData,
+                        backgroundColor: colorBlue,
+                        borderRadius: 4
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            // --- Gráfico 2: Carga Horária Semanal ---
+            if (chartWeeklyHoursInstance) chartWeeklyHoursInstance.destroy();
+            chartWeeklyHoursInstance = new Chart(document.getElementById('chartWeeklyHours'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Horas Médias/Semana',
+                        data: weeklyData,
+                        backgroundColor: colorIndigo,
+                        borderRadius: 4
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            // --- Gráfico 3: Proporção Global Dia/Noite ---
+            if (chartDayNightInstance) chartDayNightInstance.destroy();
+            chartDayNightInstance = new Chart(document.getElementById('chartDayNight'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Plantão DIA', 'Plantão NOITE'],
+                    datasets: [{
+                        data: [data.summary.globalDay, data.summary.globalNight],
+                        backgroundColor: ['#fcd34d', '#1e1b4b'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom' } } }
+            });
+
+            // --- Gráfico 4: Finais de Semana ---
+            if (chartWeekendInstance) chartWeekendInstance.destroy();
+            const topWeekendDocs = [...data.doctors].sort((a, b) => b.weekend - a.weekend).slice(0, 5);
+            chartWeekendInstance = new Chart(document.getElementById('chartWeekend'), {
+                type: 'bar',
+                data: {
+                    labels: topWeekendDocs.map(d => d.name),
+                    datasets: [{
+                        label: 'Finais de Semana',
+                        data: topWeekendDocs.map(d => d.weekend),
+                        backgroundColor: 'rgba(239, 68, 68, 0.8)',
+                        borderRadius: 4
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            // --- Tabela de Detalhamento ---
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            data.doctors.forEach(doc => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-blue-50 transition-colors";
+                tr.innerHTML = `
+                    <td class="p-3 font-semibold text-gray-800">${doc.name}</td>
+                    <td class="p-3 text-center font-medium">${doc.total}</td>
+                    <td class="p-3 text-center text-xs">
+                        <span class="text-amber-600 font-bold">${doc.day} D</span> / 
+                        <span class="text-indigo-900 font-bold">${doc.night} N</span>
+                    </td>
+                    <td class="p-3 text-center text-red-600 font-semibold">${doc.weekend}</td>
+                    <td class="p-3 text-center">${doc.monthlyAvg}</td>
+                    <td class="p-3 text-center font-medium text-indigo-600">${doc.weeklyHours}h</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Inicializar com dados da amostra
+        const initialData = processData(mockCSV);
+        if (initialData) renderDashboard(initialData);
+
+        // Lidar com Upload de Arquivo
+        document.getElementById('csvFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            document.getElementById('fileNameDisplay').innerText = `Atualmente exibindo: ${file.name}`;
+            document.getElementById('fileNameDisplay').classList.add('text-blue-600', 'font-semibold');
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const csvText = event.target.result;
+                const parsedData = processData(csvText);
+                if (parsedData) {
+                    renderDashboard(parsedData);
+                }
+            };
+            reader.readAsText(file);
+        });
+    </script>
+</body>
+</html>
